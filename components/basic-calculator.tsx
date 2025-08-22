@@ -4,10 +4,12 @@ import type React from "react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { CurrencyInput } from "@/components/ui/currency-input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import MiniCalculator from "@/components/mini-calculator"
 import type { BasicLoanData } from "@/types/loan"
-import { calculateLoan, formatCurrency, formatPercentage } from "@/utils/calculations"
+import { calculateLoan, formatCurrency, formatPercentage, calculateMonthlyBreakdown, calculateCompletionDate, calculateRemainingBalanceAtMonth, type MonthlyBreakdown } from "@/utils/calculations"
 import { useState, useEffect } from "react"
 
 interface BasicCalculatorProps {
@@ -20,6 +22,16 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
   const [isCustomYears, setIsCustomYears] = useState(![1, 2, 3, 4, 5, 6, 7].includes(data.loanYears))
   const [customYearsInput, setCustomYearsInput] = useState(data.customYears.toString())
   const result = calculateLoan(data)
+  const monthlyRate = data.annualRate / 100 / 12
+  const totalMonths = data.loanYears * 12
+  const monthlyBreakdown = calculateMonthlyBreakdown(
+    result.loanAmount,
+    result.monthlyPayment,
+    monthlyRate,
+    totalMonths,
+    data.repaymentMethod,
+    12 // 顯示前12個月
+  )
 
   const updateData = (field: keyof BasicLoanData, value: any) => {
     setData({ ...data, [field]: value })
@@ -102,21 +114,17 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
 
             <div>
               <Label htmlFor="vehiclePrice">車輛價格</Label>
-              <Input
-                type="number"
-                step="10000"
+              <CurrencyInput
                 value={data.vehiclePrice}
-                onChange={(e) => updateData("vehiclePrice", Number(e.target.value))}
+                onChange={(value) => updateData("vehiclePrice", value)}
               />
             </div>
 
             <div>
               <Label htmlFor="downPayment">頭期款</Label>
-              <Input
-                type="number"
-                step="10000"
+              <CurrencyInput
                 value={data.downPayment}
-                onChange={(e) => updateData("downPayment", Number(e.target.value))}
+                onChange={(value) => updateData("downPayment", value)}
               />
             </div>
 
@@ -128,7 +136,16 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
                 min="0"
                 max="20"
                 value={data.annualRate}
-                onChange={(e) => updateData("annualRate", Number(e.target.value))}
+                onChange={(e) => {
+                  const value = e.target.value
+                  const numValue = value === '' ? 0 : Number(value)
+                  updateData("annualRate", numValue)
+                }}
+                onFocus={(e) => {
+                  if (e.target.value === '0') {
+                    e.target.select()
+                  }
+                }}
               />
             </div>
           </CardContent>
@@ -200,31 +217,25 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
           <CardContent className="space-y-4">
             <div>
               <Label htmlFor="processingFee">手續費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.processingFee}
-                onChange={(e) => updateData("processingFee", Number(e.target.value))}
+                onChange={(value) => updateData("processingFee", value)}
               />
             </div>
 
             <div>
               <Label htmlFor="insuranceFee">保險費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.insuranceFee}
-                onChange={(e) => updateData("insuranceFee", Number(e.target.value))}
+                onChange={(value) => updateData("insuranceFee", value)}
               />
             </div>
 
             <div>
               <Label htmlFor="registrationFee">動保設定費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.registrationFee}
-                onChange={(e) => updateData("registrationFee", Number(e.target.value))}
+                onChange={(value) => updateData("registrationFee", value)}
               />
             </div>
 
@@ -236,11 +247,26 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
                 min="0"
                 max="10"
                 value={data.penaltyRate}
-                onChange={(e) => updateData("penaltyRate", Number(e.target.value))}
+                onChange={(e) => {
+                  const value = e.target.value
+                  const numValue = value === '' ? 0 : Number(value)
+                  updateData("penaltyRate", numValue)
+                }}
+                onFocus={(e) => {
+                  if (e.target.value === '0') {
+                    e.target.select()
+                  }
+                }}
               />
             </div>
           </CardContent>
         </Card>
+
+        <MiniCalculator
+          onApplyDownPayment={(amount) => {
+            updateData("downPayment", amount)
+          }}
+        />
       </div>
 
       {/* Results Section */}
@@ -250,38 +276,60 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
             <CardTitle className="text-blue-800">計算結果</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex justify-between">
-              <span>貸款金額：</span>
-              <span className="font-bold text-blue-600">{formatCurrency(result.loanAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>每月還款：</span>
-              <span className="font-bold text-xl text-green-600">{formatCurrency(result.monthlyPayment)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>總利息支出：</span>
-              <span className="font-bold text-red-600">{formatCurrency(result.totalInterest)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>動保設定費：</span>
-              <span className="text-gray-600">{formatCurrency(data.registrationFee)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>總前置費用：</span>
-              <span className="text-gray-600">{formatCurrency(result.totalUpfrontFees)}</span>
-            </div>
-            <div className="flex justify-between border-t pt-2">
-              <span>總成本：</span>
-              <span className="font-bold text-xl text-red-600">{formatCurrency(result.totalCost)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>實拿金額：</span>
-              <span className="font-bold text-xl text-purple-600">{formatCurrency(result.actualAmount)}</span>
-            </div>
-            <div className="flex justify-between border-t pt-2">
-              <span>年化總成本率(APR)：</span>
-              <span className="font-bold text-2xl text-red-600">{formatPercentage(result.apr)}</span>
-            </div>
+            {data.vehiclePrice === 0 && data.downPayment === 0 && data.annualRate === 0 ? (
+              <div className="text-center py-8">
+                <div className="text-gray-500 text-lg mb-2">請輸入貸款資料</div>
+                <div className="text-gray-400 text-sm">
+                  填寫車輛價格、頭期款和年利率等資訊，即可開始計算
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between">
+                  <span>貸款金額：</span>
+                  <span className="font-bold text-blue-600">{formatCurrency(result.loanAmount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>每月還款：</span>
+                  <span className="font-bold text-xl text-green-600">{formatCurrency(result.monthlyPayment)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>總利息支出：</span>
+                  <span className="font-bold text-red-600">{formatCurrency(result.totalInterest)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>總前置費用：</span>
+                  <span className="text-gray-600">{formatCurrency(result.totalUpfrontFees)}</span>
+                </div>
+                <div className="text-xs text-gray-500 ml-4">
+                  （含手續費 {formatCurrency(data.processingFee)}、保險費 {formatCurrency(data.insuranceFee)}、動保設定費 {formatCurrency(data.registrationFee)}）
+                </div>
+                <div className="flex justify-between border-t pt-2">
+                  <span>總成本：</span>
+                  <span className="font-bold text-xl text-red-600">{formatCurrency(result.totalCost)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>實拿金額：</span>
+                  <span className="font-bold text-xl text-purple-600">{formatCurrency(result.actualAmount)}</span>
+                </div>
+                <div className="flex justify-between border-t pt-2">
+                  <span>年化總成本率(APR)：</span>
+                  <span className="font-bold text-2xl text-red-600">{formatPercentage(result.apr)}</span>
+                </div>
+                {result.loanAmount > 0 && (
+                  <div className="flex justify-between">
+                    <span>預計完成日期：</span>
+                    <span className="font-bold text-green-600">
+                      {calculateCompletionDate(new Date(), totalMonths).toLocaleDateString("zh-TW", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric"
+                      })}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -306,20 +354,39 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
             <div>
               <strong>3. 每月還款：</strong>
               {data.repaymentMethod === "本息平均攤還" ? (
-                <div>
-                  本息平均攤還公式計算 = <strong>{formatCurrency(result.monthlyPayment)}</strong>
+                <div className="ml-4 text-xs space-y-1">
+                  <div>採用本息平均攤還公式：</div>
+                  <div>月付金 = 貸款金額 × [月利率 × (1+月利率)^總期數] ÷ [(1+月利率)^總期數 - 1]</div>
+                  <div>月付金 = {formatCurrency(result.loanAmount)} × [{formatPercentage(monthlyRate)} × (1+{formatPercentage(monthlyRate)})^{totalMonths}] ÷ [(1+{formatPercentage(monthlyRate)})^{totalMonths} - 1]</div>
+                  <div className="font-medium">= <strong>{formatCurrency(result.monthlyPayment)}</strong></div>
                 </div>
               ) : (
-                <div>
-                  本金平均攤還（首月）= <strong>{formatCurrency(result.monthlyPayment)}</strong>
+                <div className="ml-4 text-xs space-y-1">
+                  <div>採用本金平均攤還：</div>
+                  <div>每月本金 = 貸款金額 ÷ 總期數 = {formatCurrency(result.loanAmount)} ÷ {totalMonths} = {formatCurrency(Math.ceil(result.loanAmount / totalMonths))}</div>
+                  <div>首月利息 = 貸款金額 × 月利率 = {formatCurrency(result.loanAmount)} × {formatPercentage(monthlyRate)} = {formatCurrency(Math.ceil(result.loanAmount * monthlyRate))}</div>
+                  <div className="font-medium">首月月付金 = <strong>{formatCurrency(result.monthlyPayment)}</strong></div>
                 </div>
               )}
             </div>
             <div>
               <strong>4. 總利息支出：</strong>
-              <div>
-                總還款 - 貸款金額 = <strong>{formatCurrency(result.totalInterest)}</strong>
-              </div>
+              {data.repaymentMethod === "本息平均攤還" ? (
+                <div className="ml-4 text-xs space-y-1">
+                  <div>本息平均攤還總利息計算：</div>
+                  <div>總還款金額 = 月付金 × 總期數 = {formatCurrency(result.monthlyPayment)} × {totalMonths} = {formatCurrency(result.monthlyPayment * totalMonths)}</div>
+                  <div>總利息支出 = 總還款金額 - 貸款金額</div>
+                  <div>= {formatCurrency(result.monthlyPayment * totalMonths)} - {formatCurrency(result.loanAmount)}</div>
+                  <div className="font-medium">= <strong>{formatCurrency(result.totalInterest)}</strong></div>
+                </div>
+              ) : (
+                <div className="ml-4 text-xs space-y-1">
+                  <div>本金平均攤還總利息計算：</div>
+                  <div>利息逐月遞減，總利息 = Σ(剩餘本金 × 月利率)</div>
+                  <div>= (貸款金額 + (貸款金額-每月本金) + ... + 每月本金) × 月利率</div>
+                  <div className="font-medium">= <strong>{formatCurrency(result.totalInterest)}</strong></div>
+                </div>
+              )}
             </div>
             <div>
               <strong>5. 實拿金額：</strong>
@@ -351,6 +418,81 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
             </div>
             <div className="p-3 bg-yellow-50 rounded">
               <strong>機車貸款：</strong>利率約5%～16%，額度依車價而定
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Bank Interest Rates Reference */}
+        <Card>
+          <CardHeader>
+            <CardTitle>常見銀行車貸利率參考</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div className="space-y-2">
+                <h4 className="font-medium text-blue-800">公股銀行</h4>
+                <div className="space-y-1">
+                  <div className="flex justify-between p-2 bg-blue-50 rounded">
+                    <span>台灣銀行</span>
+                    <span className="font-medium">2.88%～15.88%</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-blue-50 rounded">
+                    <span>土地銀行</span>
+                    <span className="font-medium">2.7%～15.5%</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-blue-50 rounded">
+                    <span>合作金庫</span>
+                    <span className="font-medium">2.75%～15.75%</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <h4 className="font-medium text-green-800">民營銀行</h4>
+                <div className="space-y-1">
+                  <div className="flex justify-between p-2 bg-green-50 rounded">
+                    <span>中國信託</span>
+                    <span className="font-medium">2.99%～16%</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-green-50 rounded">
+                    <span>國泰世華</span>
+                    <span className="font-medium">2.88%～15.88%</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-green-50 rounded">
+                    <span>富邦銀行</span>
+                    <span className="font-medium">2.66%～15.99%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <h4 className="font-medium text-orange-800">融資公司</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <div className="flex justify-between p-2 bg-orange-50 rounded text-sm">
+                  <span>和潤企業</span>
+                  <span className="font-medium">3.5%～16%</span>
+                </div>
+                <div className="flex justify-between p-2 bg-orange-50 rounded text-sm">
+                  <span>中租控股</span>
+                  <span className="font-medium">3.99%～15.99%</span>
+                </div>
+                <div className="flex justify-between p-2 bg-orange-50 rounded text-sm">
+                  <span>裕融企業</span>
+                  <span className="font-medium">3.88%～16%</span>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mt-4 p-3 bg-gray-100 rounded">
+              <div className="text-xs text-gray-600 space-y-1">
+                <p><strong>註：</strong></p>
+                <p>• 以上利率僅供參考，實際利率依個人信用狀況而定</p>
+                <p>• 新車貸款利率通常較中古車優惠</p>
+                <p>• 貸款額度越高、期間越長，利率可能較高</p>
+                <p>• 建議多家比較，選擇最適合的方案</p>
+                <p>• 資料更新日期：2024年，實際利率請洽各銀行</p>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -431,6 +573,89 @@ export default function BasicCalculator({ data, setData }: BasicCalculatorProps)
                   ))}
                 </tbody>
               </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Remaining Loan Balance Tracking */}
+        <Card>
+          <CardHeader>
+            <CardTitle>剩餘貸款金額追蹤</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+              {[1, 2, 3, 5].map((year) => {
+                const monthsPaid = year * 12
+                if (monthsPaid >= totalMonths) return null
+                
+                const remainingBalance = calculateRemainingBalanceAtMonth(
+                  result.loanAmount,
+                  result.monthlyPayment,
+                  monthlyRate,
+                  monthsPaid,
+                  data.repaymentMethod
+                )
+                
+                return (
+                  <div key={year} className="bg-gray-50 p-3 rounded">
+                    <div className="text-gray-600">第{year}年後</div>
+                    <div className="font-bold text-blue-600">{formatCurrency(remainingBalance)}</div>
+                    <div className="text-xs text-gray-500">
+                      已還{((result.loanAmount - remainingBalance) / result.loanAmount * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-4 p-3 bg-blue-50 rounded">
+              <div className="text-sm text-blue-800">
+                <strong>提醒：</strong>剩餘貸款金額會隨著每月還款逐漸減少，前期主要償還利息，後期主要償還本金。
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Monthly Payment Breakdown */}
+        <Card>
+          <CardHeader>
+            <CardTitle>月付金拆解明細（前12個月）</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2">期數</th>
+                    <th className="text-left p-2">本金</th>
+                    <th className="text-left p-2">利息</th>
+                    <th className="text-left p-2">剩餘本金</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthlyBreakdown.map((item) => (
+                    <tr key={item.month} className="border-b hover:bg-gray-50">
+                      <td className="p-2 font-medium">第{item.month}期</td>
+                      <td className="p-2 text-blue-600 font-medium">{formatCurrency(item.principal)}</td>
+                      <td className="p-2 text-red-600 font-medium">{formatCurrency(item.interest)}</td>
+                      <td className="p-2 text-gray-600">{formatCurrency(item.remainingBalance)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-3 text-xs text-gray-600">
+              <div className="flex justify-between">
+                <span>本金合計（前12期）：</span>
+                <span className="font-medium text-blue-600">
+                  {formatCurrency(monthlyBreakdown.reduce((sum, item) => sum + item.principal, 0))}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>利息合計（前12期）：</span>
+                <span className="font-medium text-red-600">
+                  {formatCurrency(monthlyBreakdown.reduce((sum, item) => sum + item.interest, 0))}
+                </span>
+              </div>
             </div>
           </CardContent>
         </Card>

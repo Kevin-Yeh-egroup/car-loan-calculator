@@ -3,10 +3,11 @@
 import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { CurrencyInput } from "@/components/ui/currency-input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BasicLoanData, EarlyRepaymentData } from "@/types/loan"
-import { calculateLoan, formatCurrency, formatPercentage, calculateRemainingBalance } from "@/utils/calculations"
+import { calculateLoan, formatCurrency, formatPercentage, calculateRemainingBalance, calculateNewMonthlyPayment, calculateNewLoanTerm } from "@/utils/calculations"
 
 interface EarlyRepaymentCalculatorProps {
   basicData: BasicLoanData
@@ -31,28 +32,49 @@ export default function EarlyRepaymentCalculator({ basicData }: EarlyRepaymentCa
     basicData.repaymentMethod,
   )
 
-  const penaltyFee = Math.ceil(remainingBalance * (basicData.penaltyRate / 100))
-
   let actualPrepayment = 0
   let savedInterest = 0
   let netSavings = 0
+  let penaltyFee = 0
+  let adjustedRemainingBalance = remainingBalance
 
   if (repaymentData.prepaymentMethod === "全額清償") {
     actualPrepayment = remainingBalance
+    penaltyFee = Math.ceil(remainingBalance * (basicData.penaltyRate / 100))
+    adjustedRemainingBalance = 0
+    
     // Calculate remaining interest if loan continues
     const remainingMonths = basicData.loanYears * 12 - monthsPaid
     const rawSavedInterest = basicResult.monthlyPayment * remainingMonths - remainingBalance
     savedInterest = Math.ceil(rawSavedInterest)
     netSavings = Math.ceil(savedInterest - penaltyFee)
   } else if (
-    repaymentData.prepaymentMethod === "���分清償-期限不變" ||
+    repaymentData.prepaymentMethod === "部分清償-期限不變" ||
     repaymentData.prepaymentMethod === "部分清償-期限縮短"
   ) {
-    actualPrepayment = repaymentData.prepaymentAmount
-    // Simplified calculation for partial prepayment
-    const rawSavedInterest =
-      actualPrepayment * (basicData.annualRate / 100) * ((basicData.loanYears * 12 - monthsPaid) / 12)
-    savedInterest = Math.ceil(rawSavedInterest)
+    actualPrepayment = Math.min(repaymentData.prepaymentAmount, remainingBalance)
+    // 部分清償後的剩餘本金
+    adjustedRemainingBalance = Math.max(0, remainingBalance - actualPrepayment)
+    // 違約金應該基於提前還款金額計算
+    penaltyFee = Math.ceil(actualPrepayment * (basicData.penaltyRate / 100))
+    
+    if (repaymentData.prepaymentMethod === "部分清償-期限不變") {
+      // 期限不變，月付金減少
+      const remainingMonths = basicData.loanYears * 12 - monthsPaid
+      const newMonthlyPayment = adjustedRemainingBalance > 0 ? 
+        calculateNewMonthlyPayment(adjustedRemainingBalance, monthlyRate, remainingMonths) : 0
+      const originalRemainingPayments = basicResult.monthlyPayment * remainingMonths
+      const newRemainingPayments = newMonthlyPayment * remainingMonths
+      savedInterest = Math.ceil(originalRemainingPayments - newRemainingPayments)
+    } else {
+      // 期限縮短，月付金不變
+      const newLoanMonths = adjustedRemainingBalance > 0 ? 
+        calculateNewLoanTerm(adjustedRemainingBalance, basicResult.monthlyPayment, monthlyRate) : 0
+      const remainingMonths = basicData.loanYears * 12 - monthsPaid
+      const monthsSaved = Math.max(0, remainingMonths - newLoanMonths)
+      savedInterest = Math.ceil(basicResult.monthlyPayment * monthsSaved)
+    }
+    
     netSavings = Math.ceil(savedInterest - penaltyFee)
   }
 
@@ -137,11 +159,9 @@ export default function EarlyRepaymentCalculator({ basicData }: EarlyRepaymentCa
             {repaymentData.prepaymentMethod !== "全額清償" && (
               <div>
                 <Label htmlFor="prepaymentAmount">提前還款金額</Label>
-                <Input
-                  type="number"
-                  step="10000"
+                <CurrencyInput
                   value={repaymentData.prepaymentAmount}
-                  onChange={(e) => updateRepaymentData("prepaymentAmount", Number(e.target.value))}
+                  onChange={(value) => updateRepaymentData("prepaymentAmount", value)}
                 />
               </div>
             )}
@@ -173,9 +193,15 @@ export default function EarlyRepaymentCalculator({ basicData }: EarlyRepaymentCa
               <span className="font-bold">{formatCurrency(basicResult.loanAmount)}</span>
             </div>
             <div className="flex justify-between">
-              <span>剩餘本金：</span>
+              <span>原剩餘本金：</span>
               <span className="font-bold text-blue-600">{formatCurrency(remainingBalance)}</span>
             </div>
+            {repaymentData.prepaymentMethod !== "全額清償" && actualPrepayment > 0 && (
+              <div className="flex justify-between">
+                <span>清償後剩餘本金：</span>
+                <span className="font-bold text-purple-600">{formatCurrency(adjustedRemainingBalance)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span>違約金：</span>
               <span className="font-bold text-red-600">{formatCurrency(penaltyFee)}</span>
@@ -208,8 +234,11 @@ export default function EarlyRepaymentCalculator({ basicData }: EarlyRepaymentCa
             <div>
               <strong>2. 違約金計算：</strong>
               <div>
-                剩餘本金 × 違約金率 = {formatCurrency(remainingBalance)} × {formatPercentage(basicData.penaltyRate)} ={" "}
-                <strong>{formatCurrency(penaltyFee)}</strong>
+                {repaymentData.prepaymentMethod === "全額清償" ? (
+                  <>剩餘本金 × 違約金率 = {formatCurrency(remainingBalance)} × {formatPercentage(basicData.penaltyRate)} = <strong>{formatCurrency(penaltyFee)}</strong></>
+                ) : (
+                  <>提前還款金額 × 違約金率 = {formatCurrency(actualPrepayment)} × {formatPercentage(basicData.penaltyRate)} = <strong>{formatCurrency(penaltyFee)}</strong></>
+                )}
               </div>
             </div>
             <div>

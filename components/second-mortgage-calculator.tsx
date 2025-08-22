@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { CurrencyInput } from "@/components/ui/currency-input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { SecondMortgageData } from "@/types/loan"
@@ -10,8 +11,8 @@ import { formatCurrency, formatPercentage } from "@/utils/calculations"
 
 export default function SecondMortgageCalculator() {
   const [data, setData] = useState<SecondMortgageData>({
-    monthlyPayment: 25000,
-    loanAmount: 800000,
+    monthlyPayment: 0,
+    loanAmount: 0,
     processingFee: 0,
     appraisalFee: 0,
     cancellationFee: 0,
@@ -19,7 +20,7 @@ export default function SecondMortgageCalculator() {
     insuranceFee: 0,
     loanStartDate: new Date().toISOString().split("T")[0],
     loanMonths: 36,
-    existingLoanBalance: 300000,
+    existingLoanBalance: 0,
     repaymentMethod: "本息攤還",
     periodCalculationMethod: "manual", // manual 或 dateCalculated
   })
@@ -124,11 +125,9 @@ export default function SecondMortgageCalculator() {
           <CardContent className="space-y-4">
             <div>
               <Label htmlFor="loanAmount">借款金額</Label>
-              <Input
-                type="number"
-                step="10000"
+              <CurrencyInput
                 value={data.loanAmount}
-                onChange={(e) => updateData("loanAmount", Number(e.target.value))}
+                onChange={(value) => updateData("loanAmount", value)}
               />
             </div>
 
@@ -210,21 +209,17 @@ export default function SecondMortgageCalculator() {
 
             <div>
               <Label htmlFor="monthlyPayment">每月繳款金額</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.monthlyPayment}
-                onChange={(e) => updateData("monthlyPayment", Number(e.target.value))}
+                onChange={(value) => updateData("monthlyPayment", value)}
               />
             </div>
 
             <div>
               <Label htmlFor="existingLoanBalance">原有貸款餘額</Label>
-              <Input
-                type="number"
-                step="10000"
+              <CurrencyInput
                 value={data.existingLoanBalance}
-                onChange={(e) => updateData("existingLoanBalance", Number(e.target.value))}
+                onChange={(value) => updateData("existingLoanBalance", value)}
               />
             </div>
           </CardContent>
@@ -237,11 +232,9 @@ export default function SecondMortgageCalculator() {
           <CardContent className="space-y-4">
             <div>
               <Label htmlFor="processingFee">手續費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.processingFee}
-                onChange={(e) => updateData("processingFee", Number(e.target.value))}
+                onChange={(value) => updateData("processingFee", value)}
                 placeholder="通常為貸款金額的1-3%"
               />
               <div className="text-xs text-gray-500 mt-1">
@@ -251,11 +244,9 @@ export default function SecondMortgageCalculator() {
 
             <div>
               <Label htmlFor="appraisalFee">鑑價費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.appraisalFee}
-                onChange={(e) => updateData("appraisalFee", Number(e.target.value))}
+                onChange={(value) => updateData("appraisalFee", value)}
                 placeholder="通常為3,000-8,000元"
               />
               <div className="text-xs text-gray-500 mt-1">通常為3,000-8,000元</div>
@@ -263,11 +254,9 @@ export default function SecondMortgageCalculator() {
 
             <div>
               <Label htmlFor="cancellationFee">塗銷費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.cancellationFee}
-                onChange={(e) => updateData("cancellationFee", Number(e.target.value))}
+                onChange={(value) => updateData("cancellationFee", value)}
                 placeholder="通常為1,000-3,000元"
               />
               <div className="text-xs text-gray-500 mt-1">清償原有貸款的抵押權登記費用，通常為1,000-3,000元</div>
@@ -275,11 +264,9 @@ export default function SecondMortgageCalculator() {
 
             <div>
               <Label htmlFor="insuranceFee">保險費</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.insuranceFee}
-                onChange={(e) => updateData("insuranceFee", Number(e.target.value))}
+                onChange={(value) => updateData("insuranceFee", value)}
                 placeholder="通常為5,000-20,000元"
               />
               <div className="text-xs text-gray-500 mt-1">車體險、竊盜險等，通常為5,000-20,000元</div>
@@ -287,11 +274,9 @@ export default function SecondMortgageCalculator() {
 
             <div>
               <Label htmlFor="penaltyFee">違約金</Label>
-              <Input
-                type="number"
-                step="1000"
+              <CurrencyInput
                 value={data.penaltyFee}
-                onChange={(e) => updateData("penaltyFee", Number(e.target.value))}
+                onChange={(value) => updateData("penaltyFee", value)}
                 placeholder="通常為貸款金額的1-2%"
               />
               <div className="text-xs text-gray-500 mt-1">提前清償或逾期違約金，通常為貸款金額的1-2%</div>
@@ -346,41 +331,52 @@ export default function SecondMortgageCalculator() {
       <div className="space-y-6">
         <Card className="border-orange-200 bg-orange-50">
           <CardHeader>
-            <CardTitle className="text-orange-800">二胎借款試算結果</CardTitle>
+            <CardTitle className="text-orange-800">車輛增貸試算結果</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex justify-between">
-              <span>借款金額：</span>
-              <span className="font-bold text-blue-600">{formatCurrency(data.loanAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>每月繳款：</span>
-              <span className="font-bold text-xl text-green-600">{formatCurrency(data.monthlyPayment)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>實際期數：</span>
-              <span className="font-bold text-blue-600">{actualLoanMonths}個月</span>
-            </div>
-            <div className="flex justify-between">
-              <span>總繳款金額：</span>
-              <span className="font-bold text-blue-600">{formatCurrency(totalPayment)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>總相關費用：</span>
-              <span className="text-gray-600">{formatCurrency(totalFees)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>實拿貸款金額：</span>
-              <span className="font-bold text-xl text-purple-600">{formatCurrency(actualLoanAmount)}</span>
-            </div>
-            <div className="flex justify-between border-t pt-2">
-              <span>年化總成本率(APR)：</span>
-              <span className="font-bold text-2xl text-red-600">{formatPercentage(apr)}</span>
-            </div>
-            <div className="flex justify-between border-t pt-2">
-              <span>實拿現金金額：</span>
-              <span className="font-bold text-2xl text-green-600">{formatCurrency(actualCashAmount)}</span>
-            </div>
+            {data.loanAmount === 0 && data.monthlyPayment === 0 ? (
+              <div className="text-center py-8">
+                <div className="text-gray-500 text-lg mb-2">請輸入增貸資料</div>
+                <div className="text-gray-400 text-sm">
+                  填寫借款金額和每月繳款金額等資訊，即可開始計算
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between">
+                  <span>借款金額：</span>
+                  <span className="font-bold text-blue-600">{formatCurrency(data.loanAmount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>每月繳款：</span>
+                  <span className="font-bold text-xl text-green-600">{formatCurrency(data.monthlyPayment)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>實際期數：</span>
+                  <span className="font-bold text-blue-600">{actualLoanMonths}個月</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>總繳款金額：</span>
+                  <span className="font-bold text-blue-600">{formatCurrency(totalPayment)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>總相關費用：</span>
+                  <span className="text-gray-600">{formatCurrency(totalFees)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>實拿貸款金額：</span>
+                  <span className="font-bold text-xl text-purple-600">{formatCurrency(actualLoanAmount)}</span>
+                </div>
+                <div className="flex justify-between border-t pt-2">
+                  <span>年化總成本率(APR)：</span>
+                  <span className="font-bold text-2xl text-red-600">{formatPercentage(apr)}</span>
+                </div>
+                <div className="flex justify-between border-t pt-2">
+                  <span>實拿現金金額：</span>
+                  <span className="font-bold text-2xl text-green-600">{formatCurrency(actualCashAmount)}</span>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -534,7 +530,7 @@ export default function SecondMortgageCalculator() {
         <Card className="border-yellow-200 bg-yellow-50">
           <CardContent className="pt-6">
             <div className="text-yellow-800 text-sm">
-              <strong>重要提醒：</strong>二胎貸款通常利率較高且風險較大，請確實評估還款能力，並比較其他融資方案。
+              <strong>重要提醒：</strong>車輛增貸是利用現有車輛的殘值進行借款，通常利率較高且風險較大，請確實評估還款能力，並比較其他融資方案。
             </div>
           </CardContent>
         </Card>
